@@ -143,7 +143,7 @@ The dashboard will open in a web browser.
 
 ### Dashboard Screenshot
 
-Screenshot of the completed dashboard are included below.
+Screenshots of the completed dashboard are included below.
 
 ![Weather Dashboard](screenshots/dashboard0.png)
 ![Weather Dashboard](screenshots/dashboard1.png)
