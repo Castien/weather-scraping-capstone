@@ -13,7 +13,7 @@ df = pd.read_sql_query("SELECT * FROM cleaned_weather", conn)
 # close database connection
 conn.close()
 
-# categorize forecast periods as Day or Night
+# categorize forecast periods as day or night
 df["time_of_day"] = df["forecast_period"].apply(lambda period: "Night"
     if period == "Tonight" or period.endswith("Night")
     else "Day"
@@ -26,6 +26,10 @@ df["time_of_day"] = df["forecast_period"].apply(lambda period: "Night"
 # (?:word1|word2) - match either words
 # (\d+) - get one or more digits
 # [0] - select first extracted column from result
+
+# realized there are no Wednesday entries because initial data was scraped on a holiday week
+# Wednesday labeled as Thanksgiving Day
+# converting directly for the assignment to save time, but future updates can account for holidays
 
 # extract high temperatures from forecast descriptions
 df["high_temperature"] = pd.to_numeric(df["forecast_description"].str.extract(r"(?i)high\s+(?:near|around)\s+(\d+)")[0])
@@ -45,7 +49,7 @@ df["future_temperature_display"] = df.apply(lambda row: f"{int(row['future_tempe
     else None, axis=1
 )
 
-# get rain forecasts
+# extract rain forecasts
 rain_percent = df["forecast_description"].str.extract(r"(\d+)\s*percent chance of rain")[0]
 rain_precipitation = df["forecast_description"].str.extract(r"chance of precipitation is (\d+)%")[0]
 df["rain_probability"] = rain_percent.fillna(rain_precipitation).astype(float)
@@ -82,7 +86,7 @@ weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", 
 # add filter: day of the week
 selected_day = st.sidebar.selectbox("Select Day of the Week", ["All Days"] + weekdays)
 
-# add filter: Day or Night forecasts
+# add filter: day or night forecasts
 selected_time = st.sidebar.selectbox("Select Day or Night", ["All", "Day", "Night"])
 
 # apply selected filters to separate copy
@@ -98,9 +102,26 @@ if selected_day != "All Days":
     else:
         filtered_df = filtered_df[filtered_df["forecast_period"].str.startswith(selected_day)]
 
-# filter by Day or Night
+# filter by day or night
 if selected_time != "All":
     filtered_df = filtered_df[filtered_df["time_of_day"] == selected_time]
+
+# display summary metrics
+st.subheader("Forecast Summary")
+
+col1, col2, col3 = st.columns(3)
+
+# number of forecast entries matching filters
+with col1:
+    st.metric("Forecast Periods", len(filtered_df))
+
+# number of cities represented in entries
+with col2:
+    st.metric("Cities", filtered_df["city"].nunique())
+
+# number of entries explicitly reporting precipitation percentage
+with col3:
+    st.metric("Forecasts with Rain Chance", filtered_df["rain_probability"].notna().sum())
 
 # prepare temperature chart data
 temperature_df = filtered_df.copy()
@@ -123,7 +144,7 @@ conditions_chart = px.bar(conditions, x="city", y=["sunny", "cloudy", "rain", "s
     title="Forecast Conditions by City",
     labels={"city": "City", "value": "Number of Forecasts", "variable": "Weather Condition"})
 
-# create Day vs. Night temperature chart
+# create day vs. night temperature chart
 day_night = filtered_df.groupby(["city", "time_of_day"])[["high_temperature", "low_temperature"]].mean().reset_index()
 day_night_chart = px.bar(day_night, x="city", y=["high_temperature", "low_temperature"], color="time_of_day", barmode="group",
     title="Day vs. Night Temperatures by City",
@@ -161,5 +182,9 @@ st.subheader("Wind Conditions")
 st.plotly_chart(wind_chart)
 
 # display filtered weather details
-st.subheader("Weather Forecast Details")
-st.dataframe(filtered_df)
+# st.subheader("Weather Forecast Details")
+# st.dataframe(filtered_df)
+
+# replaced with expandable table for space
+with st.expander("View Weather Forecast Details"):
+    st.dataframe(filtered_df)
